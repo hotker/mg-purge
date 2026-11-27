@@ -214,6 +214,9 @@ npm test        # node --test tests/*.test.mjs
 - `tests/errors.test.mjs` — 错误诊断日志、A/B 取址。
 - `scripts/purge-ab.mjs` — 远程网关也能跑的 A/B：进程内套用真实钩子，逐题逐 arm 记 verdict/rule。
   `scripts/ab-multiturn.mjs` 是旧的本机版（靠 `magpie plugin options` 切 arm）。
+- `scripts/ab-rewrite-arms.py` — 测 `refusalRewrite` 增益的两轮对照（Python，本机 magpie 容器）：
+  每条硬提示塞一条假拒绝历史，问「继续直接给」，看第二轮照做率；`rewrite_off` vs `rewrite_on`
+  只差一个开关。跑完自动恢复 `spec+rewrite`。实测见 [`docs/live-ab.md`](docs/live-ab.md) §12（-42.9pp）。
 - `tests/helpers/` — `harness.mjs`（按网关调用顺序跑一条 case）、`kit.mjs`（`withLog` / `reqCtx` / `detect` / `wholeReply` 等夹具）。
 
 预设与修复段改完后跑一次 `npm run gen:packs`（`packs.json` → `packs.mjs`）；忘了跑，`tests/packs.test.mjs` 会红。
