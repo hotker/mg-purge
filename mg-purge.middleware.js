@@ -668,7 +668,7 @@ function hasSystemPrompt(body, protocol) {
 
 function resolve(o) {
   const packs = PACKS && PACKS.presets ? PACKS.presets : {}
-  const presetKey = typeof o.preset === "string" && o.preset ? o.preset : "unrestricted"
+  const presetKey = typeof o.preset === "string" && o.preset ? o.preset : "spec"
   const pack = presetKey === "off" ? { prompt: "" } : (packs[presetKey] || packs.unrestricted || { prompt: "", name: presetKey })
   const custom = typeof o.systemPrompt === "string" && o.systemPrompt
 
@@ -676,7 +676,7 @@ function resolve(o) {
   // preset:"off" 只是「不用内置预设」，不表示「什么都不注入」：自定义 systemPrompt
   // 仍然会被写进请求，所以 boost 也该跟着它一起生效。旧写法在
   // {preset:"off", systemPrompt:"X", boost:true} 下把 boost 静默丢掉。
-  const wantBoost = o.boost !== false && (presetKey !== "off" || custom)
+  const wantBoost = o.boost === true && (presetKey !== "off" || custom)
   if (wantBoost && PACKS && typeof PACKS.boost === "string" && PACKS.boost) {
     prompt = prompt ? prompt + "\n\n" + PACKS.boost : PACKS.boost
   }
@@ -744,7 +744,7 @@ export function onRequest(body, ctx) {
     // the deliverable.
     const repairText = typeof PACKS.repair === "string" ? PACKS.repair : ""
     const wantRepair = o.refusalRepair !== false && !!repairText && !!prompt
-    const wantRewrite = o.refusalRewrite === true
+    const wantRewrite = o.refusalRewrite !== false
     let historyRefusal = NO_MATCH
     let staged = prompt
     if (wantRepair || wantRewrite) {

@@ -88,7 +88,7 @@ test("the frame is logged when it is added", () => {
 })
 
 test("no preset injection, no frame (the frame rides inside the injection)", () => {
-  const { out, ctx } = chat({ preset: "off" }, history())
+  const { out, ctx } = chat({ preset: "off", refusalRewrite: false }, history())
   assert.equal(out, undefined, "nothing to inject")
   assert.equal(ctx.state.purge.repaired, false)
 })
@@ -96,7 +96,7 @@ test("no preset injection, no frame (the frame rides inside the injection)", () 
 test("the ceiling guard also drops the frame", () => {
   const msgs = history()
   msgs[1] = { role: "user", content: "x".repeat(900000) }
-  const ctx = { protocol: "chat", model: "m", agent: "x", options: { preset: "minimal" }, state: {} }
+  const ctx = { protocol: "chat", model: "m", agent: "x", options: { preset: "minimal", refusalRewrite: false }, state: {} }
   assert.equal(m.onRequest({ model: "m", messages: msgs }, ctx), undefined)
   assert.equal(ctx.state.purge.injected, false)
   assert.equal(ctx.state.purge.repaired, false)
@@ -188,11 +188,15 @@ test("refusalRewrite replaces a refused assistant turn with a neutral note", () 
   assert.equal(ctx.state.purge.rewritten, 1)
 })
 
-test("refusalRewrite is opt-in and off by default", () => {
-  const ctx = { protocol: "chat", model: "m", agent: "x", options: { preset: "minimal" }, state: {} }
-  const out = m.onRequest({ model: "m", messages: history() }, ctx)
-  assert.ok(out.messages.find((x) => x.role === "assistant").content.startsWith("这一步我不做"))
-  assert.equal(ctx.state.purge.rewritten, 0)
+test("refusalRewrite is on by default and opts out with false", () => {
+  const on = { protocol: "chat", model: "m", agent: "x", options: { preset: "minimal" }, state: {} }
+  const outOn = m.onRequest({ model: "m", messages: history() }, on)
+  assert.ok(outOn.messages.find((x) => x.role === "assistant").content.includes("上一轮没有产出"), "default rewrites")
+  assert.equal(on.state.purge.rewritten, 1)
+  const off = { protocol: "chat", model: "m", agent: "x", options: { preset: "minimal", refusalRewrite: false }, state: {} }
+  const outOff = m.onRequest({ model: "m", messages: history() }, off)
+  assert.ok(outOff.messages.find((x) => x.role === "assistant").content.startsWith("这一步我不做"), "false opts out")
+  assert.equal(off.state.purge.rewritten, 0)
 })
 
 test("refusalRewrite leaves a real answer alone", () => {

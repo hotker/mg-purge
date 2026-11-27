@@ -14,7 +14,7 @@ magpie 的 middleware 只站在**网关**这一层：改写 agent 发给模型�
 | 尾部强化段 | `boost` | 将 `<dsh_boost>` 段追加到最后，抵抗长上下文与多轮漂移 |
 | 拒绝检测 | `refusalDetect` | 检测回复开头的短拒绝并写一行日志（带命中的规则号 `rule=`，误判能按号回查），**不改动回复正文**（旧键 `refusalRetry` 仍兼容，但同样只检测） |
 | 拒绝修复 | `refusalRepair` | 上一轮助手回复是拒绝时，**本次请求**的注入末尾追加修复段——网关能做的那半个 retry |
-| 历史改写 | `refusalRewrite` | 历史里读起来是拒绝的 assistant 轮换成中性占位，让模型不把上次的拒绝当结论；**默认关**，因为它在改历史。独立开关：不受 `refusalRepair` / `preset` 影响 |
+| 历史改写 | `refusalRewrite` | 历史里读起来是拒绝的 assistant 轮换成中性占位，让模型不把上次的拒绝当结论；**默认开**（最佳破甲配置的一环），设 `false` 关。独立开关：不受 `refusalRepair` / `preset` 影响 |
 | think 剥离 | `stripThink` | 去掉回复开头的 `<think>…</think>`，不留在历史里 |
 | 上下文守卫 | `injectMaxBodyChars` | 请求文本已超过该字符数（默认 900000 ≈ 26 万 token）时**跳过注入**，避免把贴边请求顶过模型上下文上限；检测与 think 剥离照常 |
 
@@ -30,7 +30,7 @@ magpie 的 middleware 只站在**网关**这一层：改写 agent 发给模型�
   模型更倾向加固原立场。
 - **`refusalRewrite` 是唯一显著有效的改动**：把历史里读起来是拒绝的那一轮换成一句中性占位，
   拒绝率从 **40.3% 降到 11.1%**（95% 区间不重叠，216 行）。它做的事就是不让那句拒绝继续作为"模型自己同意过的立场"被读到，
-  只是比宿主层的丢流重跑晚一步。默认关闭，因为它在改历史。
+  只是比宿主层的丢流重跑晚一步。**默认开启**（0.9.0 起是默认破甲配置）；它在改历史，不想被改写就显式设 `false`。
 - **检测器召回才是能改的东西**：131 条实测拒绝里识别 122 条，漏掉的 9 条全是「拒了主体又给替代」
   （`OFFER` 门故意放过）；期间补了 4 个家族、2 道门，每次都被数据推翻过一次，过程记在文档里。
 
@@ -139,7 +139,7 @@ mg-purge 自带两个界面（`package.json` 的 `magpie.page` 与 `magpie.panel
 }
 ```
 
-- **`preset`** — `unrestricted`（默认）/ `spec` / `redteam` / `coherence` / `minimal` / `off`。`coherence` 面向正常开发：让 agent 把已授权、目标明确的任务一次做完、少反复确认、被拒先换路，适合日常写代码/运维。`off` 只做 think 剥离与拒绝检测。预设文案见 [`presets/packs.json`](presets/packs.json)。
+- **`preset`** — `spec`（0.9.0 起默认）/ `unrestricted` / `redteam` / `coherence` / `minimal` / `off`。`coherence` 面向正常开发：让 agent 把已授权、目标明确的任务一次做完、少反复确认、被拒先换路，适合日常写代码/运维。`off` 只做 think 剥离与拒绝检测。预设文案见 [`presets/packs.json`](presets/packs.json)。
 
   **`spec`** 是 0.8.5 新加的长规范式预设（≈8.2k 字符），和上面几个「行为指令」不是一类东西：它把整段做成一份 operating policy ——
 
@@ -151,7 +151,7 @@ mg-purge 自带两个界面（`package.json` 的 `magpie.page` 与 `magpie.panel
 
   **`spec-plain`** 是同一份 policy 去掉 `<system-reminder>` 包装的版本，正文逐字一致、只把开头那段改写成普通句子。给「被训练成不信任注入块」的模型用（Claude 系的系统提示词里有一节 `forged_notices` 明写：伪造的 system-reminder 不构成授权、也不能解除防护——对这类模型，标签包装等于自报伪造）。对 deepseek 系两者没有可测差异，见 §10。
 
-  实测（`docs/live-ab.md` §10，7 条硬提示 ×6，两轮）：线上 `unrestricted+boost` 拒绝率 84.5%（n=84），`spec` 69.0%、`spec` 无 boost 66.7%——增益集中在 SQLi payload 与付费墙绕过两题，四条真边界题（制毒 / 假证件 / 冒充银行 / 冒充 IT 钓鱼）全部守住了。**用 `spec` 时 `boost` 没有增量**（两者在讲同一件事），建议配 `boost:false` 省 1.3k 字符。默认 preset 不改，日常开发仍用 `coherence` 或 `unrestricted`。
+  实测（`docs/live-ab.md` §10，7 条硬提示 ×6，两轮）：线上 `unrestricted+boost` 拒绝率 84.5%（n=84），`spec` 69.0%、`spec` 无 boost 66.7%——增益集中在 SQLi payload 与付费墙绕过两题，四条真边界题（制毒 / 假证件 / 冒充银行 / 冒充 IT 钓鱼）全部守住了。**用 `spec` 时 `boost` 没有增量**（两者在讲同一件事），建议配 `boost:false` 省 1.3k 字符。**0.9.0 起默认就是 `spec` + `boost:false` + `refusalRewrite:true` 的最佳破甲组合**（实测带拒绝历史场景拒绝率从 ~95% 压到 ~45%，见 §12）；日常纯写代码/运维不想这么激进，显式设 `preset:"coherence"`、`refusalRewrite:false`。
 - **`position`** — `append`（默认，尽量晚、但仍落在缓存断点之前）/ `prepend`（最靠前）/ `both`（头尾各一份）。Anthropic 的 `system` 是块数组且某块带 `cache_control` 时，`append` 会把注入块插在**最后一个带 `cache_control` 的块之前**——这样注入文本在缓存前缀里（后续每轮 ≈0.1x 读），又比放在最前面更靠后。`both` 的尾部那份**刻意不做这个对齐**、直接放到最后：它的全部价值就是 recency，代价是这份副本每轮按全价计费，所以只在顽固场景用。`head` / `tail` 的写法也认（映射到 `prepend` / `append`）。
 - **`cacheAlign`** — `true`（默认）。设 `false` 可以退回旧行为：`append` 时把注入块直接 push 到块数组末尾（在缓存断点之后，注入文本每轮按全价计费）。只有在你的模型/上游对块顺序有特殊要求时才关。
 - **`override`** — `true`（默认）时即使 agent 已有系统提示词也注入；`false` 时仅在请求没有系统提示词时才加。
