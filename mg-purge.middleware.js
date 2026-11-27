@@ -749,7 +749,9 @@ export function onRequest(body, ctx) {
     let staged = prompt
     if (wantRepair || wantRewrite) {
       historyRefusal = refusalMatch(lastAssistantText(body), refusalPatterns, { ignoreOffer: true, maxLen: REPAIR_MAX })
-      if (wantRepair && historyRefusal.refusal) staged = staged + "\n\n" + repairText
+      // rewrite 会把这条拒绝从历史里抹成中性 note；此时再追加「上一条是故障性拒绝」的修复段，
+      // 与模型实际看到的（中性 note）矛盾，反而稀释改写效果。rewrite 优先——开关打开时跳过 repair 段。
+      if (wantRepair && historyRefusal.refusal && !wantRewrite) staged = staged + "\n\n" + repairText
     }
 
     // History rewrite. 540 measured requests showed the repair frame alone makes
@@ -809,7 +811,7 @@ export function onRequest(body, ctx) {
       buffered: "",
       strippers: {}, // per-stream-key tag stripper state, kept for the request
       injected, // did this request actually carry the injection (for error logs)
-      repaired: injected && wantRepair && historyRefusal.refusal, // did it carry the repair frame
+      repaired: injected && wantRepair && historyRefusal.refusal && !wantRewrite, // did the repair frame ride along (rewrite supersedes it)
       rewritten, // how many refused assistant turns were replaced in this body
     }
     return injected || rewritten ? out : undefined

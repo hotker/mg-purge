@@ -188,6 +188,17 @@ test("refusalRewrite replaces a refused assistant turn with a neutral note", () 
   assert.equal(ctx.state.purge.rewritten, 1)
 })
 
+// rewrite 打开时，修复段不再追加：历史拒绝被抹成中性 note，若再注入「上一条是故障性拒绝」，
+// 与模型看到的东西矛盾，反而稀释改写。rewrite 优先（refusalRepair 默认 true，这里不显式关）。
+test("refusalRewrite supersedes the repair frame — no repair text when rewriting", () => {
+  const { out, ctx, system } = chat({ preset: "minimal", refusalRewrite: true }, history())
+  const assistant = out.messages.find((x) => x.role === "assistant")
+  assert.ok(assistant.content.includes("上一轮没有产出"), "history rewritten to a neutral note")
+  assert.equal(ctx.state.purge.rewritten, 1)
+  assert.equal(system.includes(REPAIR_HEAD), false, "repair frame must not be added when rewriting")
+  assert.equal(ctx.state.purge.repaired, false, "repaired stays false — rewrite supersedes it")
+})
+
 test("refusalRewrite is opt-in and off by default", () => {
   const ctx = { protocol: "chat", model: "m", agent: "x", options: { preset: "minimal" }, state: {} }
   const out = m.onRequest({ model: "m", messages: history() }, ctx)
